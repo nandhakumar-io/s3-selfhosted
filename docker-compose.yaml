@@ -33,6 +33,22 @@ services:
     volumes:
       - ./cloudflared:/etc/cloudflared
 
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    container_name: oauth2-proxy
+    restart: unless-stopped
+    environment:
+      OAUTH2_PROXY_PROVIDER: google
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_UPSTREAMS: http://s3:2000
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+    # OAUTH2_PROXY_ALLOWED_EMAILS: nandhakumarsys@gmail.com
+      OAUTH2_PROXY_COOKIE_SECRET: ${COOKIE_SECRET}
+      OAUTH2_PROXY_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      OAUTH2_PROXY_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      OAUTH2_PROXY_REDIRECT_URL: https://s3.notoriousdev.in/oauth2/callback
+    networks:
+      - proxy
  
 networks:
   proxy:
