@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>kenpachi-backup</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700&family=Fira+Code:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #080a0c;
+      --surface:  #0f1114;
+      --card:     #13161a;
+      --border:   #1e2126;
+      --border2:  #2a2e35;
+      --text:     #dde1e8;
+      --sub:      #4e5561;
+      --accent:   #e8ff57;
+      --accent2:  rgba(232,255,87,0.08);
+      --red:      #ff5757;
+      --red-dim:  rgba(255,87,87,0.08);
+      --sans:     'Syne', sans-serif;
+      --mono:     'Fira Code', monospace;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 100vh;
+    }
+
+    /* ─── Header ─── */
+    header {
+      padding: 20px 36px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      position: sticky; top: 0; z-index: 50;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .brand-icon {
+      width: 32px; height: 32px;
+      background: var(--accent);
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .brand-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--sub);
+    }
+    .brand-name strong { color: var(--accent); font-weight: 500; }
+
+    .header-status {
+      display: flex; align-items: center; gap: 7px;
+      font-family: var(--mono); font-size: 11px; color: var(--sub);
+    }
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ─── Layout ─── */
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* ─── Left: Upload ─── */
+    .upload-panel {
+      border-right: 1px solid var(--border);
+      padding: 28px 24px;
+      display: flex; flex-direction: column; gap: 20px;
+      overflow-y: auto;
+    }
+
+    .panel-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--sub);
+    }
+
+    .dropzone {
+      position: relative;
+      border: 1.5px dashed var(--border2);
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      background: var(--card);
+      transition: border-color .2s, background .2s;
+    }
+    .dropzone:hover, .dropzone.over {
+      border-color: var(--accent);
+      background: var(--accent2);
+    }
+    .dropzone input {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer;
+      width: 100%; height: 100%;
+    }
+    .dz-emoji { font-size: 32px; margin-bottom: 10px; }
+    .dz-title { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+    .dz-hint { font-family: var(--mono); font-size: 11px; color: var(--sub); }
+
+    /* file queue */
+    .queue { display: flex; flex-direction: column; gap: 8px; }
+    .q-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 14px;
+      display: flex; align-items: center; gap: 11px;
+      animation: fadeUp .2s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform:translateY(6px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .q-icon { font-size: 22px; flex-shrink: 0; }
+    .q-meta { flex: 1; min-width: 0; }
+    .q-name {
+      font-family: var(--mono); font-size: 11px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .q-size { font-family: var(--mono); font-size: 10px; color: var(--sub); margin-top: 2px; }
+    .q-bar-wrap {
+      height: 2px; background: var(--border2);
+      border-radius: 99px; margin-top: 6px; overflow: hidden;
+    }
+    .q-bar {
+      height: 100%; width: 0%;
+      background: var(--accent);
+      border-radius: 99px;
+      transition: width .3s;
+    }
+    .q-state {
+      font-family: var(--mono); font-size: 10px;
+      flex-shrink: 0;
+    }
+    .q-state.done  { color: var(--accent); }
+    .q-state.err   { color: var(--red); }
+    .q-state.wait  { color: var(--sub); }
+
+    .upload-btn {
+      padding: 12px;
+      background: var(--accent);
+      color: var(--bg);
+      border: none; border-radius: 9px;
+      font-family: var(--sans); font-size: 13px; font-weight: 700;
+      letter-spacing: .02em;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .upload-btn:hover:not(:disabled) { opacity: .88; transform: translateY(-1px); }
+    .upload-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+    /* ─── Right: Files ─── */
+    .files-panel {
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+
+    .files-toolbar {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .search-wrap {
+      flex: 1;
+      display: flex; align-items: center; gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 12px;
+      transition: border-color .15s;
+    }
+    .search-wrap:focus-within { border-color: var(--border2); }
+    .search-wrap input {
+      background: none; border: none; outline: none;
+      color: var(--text); font-family: var(--mono); font-size: 12px; flex: 1;
+    }
+    .search-wrap input::placeholder { color: var(--sub); }
+    .search-ico { color: var(--sub); font-size: 14px; }
+
+    .refresh-btn {
+      padding: 8px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text); font-family: var(--mono); font-size: 11px;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    .refresh-btn:hover { border-color: var(--border2); }
+    .refresh-btn.spinning { animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .files-list { flex: 1; overflow-y: auto; padding: 16px 28px 28px; }
+
+    /* table */
+    .tbl-head {
+      display: grid;
+      grid-template-columns: 1fr 90px 130px 90px;
+      padding: 8px 14px;
+      font-family: var(--mono);
+      font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+      color: var(--sub);
+      margin-bottom: 6px;
+    }
+    .file-row {
+      display: grid;
+      grid-template-columns: 1fr 90px 130px 90px;
+      align-items: center;
+      padding: 11px 14px;
+      border-radius: 9px;
+      transition: background .12s;
+      border: 1px solid transparent;
+    }
+    .file-row:hover {
+      background: var(--card);
+      border-color: var(--border);
+    }
+    .f-name {
+      display: flex; align-items: center; gap: 9px;
+      font-family: var(--mono); font-size: 12px;
+      min-width: 0;
+    }
+    .f-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .f-ext {
+      font-size: 9px; padding: 2px 5px; border-radius: 3px;
+      background: var(--border2); color: var(--sub);
+      text-transform: uppercase; letter-spacing: .05em; flex-shrink: 0;
+    }
+    .f-size, .f-date { font-family: var(--mono); font-size: 11px; color: var(--sub); }
+    .f-actions { display: flex; justify-content: flex-end; gap: 5px; }
+
+    .act-btn {
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: none; color: var(--sub);
+      cursor: pointer; font-size: 14px;
+      transition: all .15s;
+    }
+    .act-btn:hover { color: var(--accent); border-color: var(--accent); background: var(--accent2); }
+    .act-btn.del:hover { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+    .act-btn.del:hover { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+
+    /* empty / loading */
+    .state-box {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 80px 20px;
+      color: var(--sub); text-align: center;
+    }
+    .state-box .big { font-size: 42px; margin-bottom: 14px; opacity: .25; }
+    .state-box p { font-family: var(--mono); font-size: 12px; line-height: 1.7; }
+
+    /* ─── Toast ─── */
+    #toasts {
+      position: fixed; bottom: 22px; right: 22px;
+      display: flex; flex-direction: column; gap: 8px; z-index: 999;
+    }
+    .toast {
+      padding: 10px 16px;
+      background: var(--card);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      font-family: var(--mono); font-size: 12px;
+      display: flex; align-items: center; gap: 8px;
+      animation: toastIn .2s ease;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+      max-width: 300px;
+    }
+    .toast.ok  { border-color: rgba(232,255,87,.25); }
+    .toast.err { border-color: rgba(255,87,87,.25); }
+    @keyframes toastIn {
+      from { opacity:0; transform:translateX(10px); }
+      to   { opacity:1; transform:translateX(0); }
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">🪣</div>
+    <div class="brand-name"><strong id="bucket-name">…</strong> / seaweedfs</div>
+  </div>
+  <div class="header-status">
+    <div class="status-dot"></div>
+    <span id="bucket-badge">…</span> &nbsp;·&nbsp; localhost:2000
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- ── Upload ── -->
+  <div class="upload-panel">
+    <div class="panel-label">Upload files</div>
+
+    <div class="dropzone" id="dz">
+      <input type="file" id="file-input" multiple onchange="onPick(event)"/>
+      <div class="dz-emoji">⬆</div>
+      <div class="dz-title">Drop files here</div>
+      <div class="dz-hint">or click to browse</div>
+    </div>
+
+    <div class="queue" id="queue"></div>
+
+    <button class="upload-btn" id="up-btn" onclick="doUpload()" disabled>
+      Upload to <span id="btn-bucket">…</span>
+    </button>
+  </div>
+
+  <!-- ── Files ── -->
+  <div class="files-panel">
+    <div class="files-toolbar">
+      <div class="search-wrap">
+        <span class="search-ico">⌕</span>
+        <input type="text" placeholder="filter by name…" id="search" oninput="filter()"/>
+      </div>
+      <button class="refresh-btn" id="ref-btn" onclick="loadFiles()">↺ Refresh</button>
+    </div>
+
+    <div class="files-list">
+      <div class="tbl-head">
+        <div>Name</div><div>Size</div><div>Modified</div><div></div>
+      </div>
+      <div id="files-body">
+        <div class="state-box">
+          <div class="big">◫</div>
+          <p>Hit refresh to load<br/>objects from the bucket.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+  const API = '';
+  let allFiles = [];
+  let pending  = [];
+  let BUCKET   = '';
+
+  async function loadConfig() {
+    try {
+      const res  = await fetch(`${API}/config`);
+      const data = await res.json();
+      BUCKET = data.bucket;
+    } catch {
+      BUCKET = 'kenpachi-backup'; // fallback if /config route not added yet
+    }
+    document.getElementById('bucket-name').textContent  = BUCKET;
+    document.getElementById('bucket-badge').textContent = BUCKET;
+    document.getElementById('btn-bucket').textContent   = BUCKET;
+    document.title = BUCKET;
+  }
+
+  loadConfig();
+
+  // ── Drag & drop wiring ──────────────────────────────────────────────
+  const dz = document.getElementById('dz');
+  dz.addEventListener('dragover',  e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('over');
+    addFiles([...e.dataTransfer.files]);
+  });
+
+  function onPick(e) { addFiles([...e.target.files]); }
+
+  function addFiles(files) {
+    files.forEach(f => {
+      if (!pending.find(p => p.f.name === f.name && p.f.size === f.size))
+        pending.push({ f, pct: 0, state: 'wait' });
+    });
+    renderQueue();
+    document.getElementById('up-btn').disabled = !pending.length;
+  }
+
+  function renderQueue() {
+    const el = document.getElementById('queue');
+    if (!pending.length) { el.innerHTML = ''; return; }
+    el.innerHTML = pending.map((item, i) => `
+      <div class="q-item">
+        <div class="q-icon">${icon(item.f.name)}</div>
+        <div class="q-meta">
+          <div class="q-name">${item.f.name}</div>
+          <div class="q-size">${fmtSize(item.f.size)}</div>
+          <div class="q-bar-wrap"><div class="q-bar" id="bar${i}" style="width:${item.pct}%"></div></div>
+        </div>
+        <div class="q-state ${item.state}" id="st${i}">
+          ${item.state === 'done' ? '✓ done' : item.state === 'err' ? '✗ err' : item.pct ? item.pct + '%' : 'ready'}
+        </div>
+      </div>`).join('');
+  }
+
+  // ── Upload ──────────────────────────────────────────────────────────
+  async function doUpload() {
+    const btn = document.getElementById('up-btn');
+    btn.disabled = true;
+
+    for (let i = 0; i < pending.length; i++) {
+      const item = pending[i];
+      if (item.state === 'done') continue;
+      try {
+        await xhrUpload(item, i);
+        item.state = 'done'; item.pct = 100;
+      } catch (e) {
+        item.state = 'err';
+        toast('err', e.message || `Failed: ${item.f.name}`);
+      }
+      renderQueue();
+    }
+
+    toast('ok', 'All uploads done ✓');
+    btn.disabled = false;
+  }
+
+  function xhrUpload(item, idx) {
+    return new Promise((ok, fail) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API}/upload`);
+      xhr.upload.onprogress = e => {
+        if (e.lengthComputable) {
+          const p = Math.round(e.loaded / e.total * 100);
+          item.pct = p;
+          const bar = document.getElementById(`bar${idx}`);
+          const st  = document.getElementById(`st${idx}`);
+          if (bar) bar.style.width = p + '%';
+          if (st)  st.textContent = p + '%';
+        }
+      };
+      xhr.onload  = () => xhr.status < 400 ? ok() : fail(new Error(xhr.responseText || 'Upload Failed'));
+      xhr.onerror = () => fail(new Error('Server unreachable'));
+      const fd = new FormData();
+      fd.append('file', item.f);   // field name must be "file" — matches multer
+      xhr.send(fd);
+    });
+  }
+
+  // ── List files  GET /files ──────────────────────────────────────────
+  async function loadFiles() {
+    const btn = document.getElementById('ref-btn');
+    btn.classList.add('spinning');
+    document.getElementById('files-body').innerHTML = `
+      <div class="state-box"><div class="big">⏳</div><p>Loading…</p></div>`;
+    try {
+      const res  = await fetch(`${API}/files`);
+      if (!res.ok) {
+        const msg = await res.text();
+        throw new Error(msg || 'Server error');
+      }
+      const data = await res.json();
+      allFiles = Array.isArray(data) ? data : [];
+      render(allFiles);
+    } catch (e) {
+      const isNetwork = e instanceof TypeError;
+      document.getElementById('files-body').innerHTML = `
+        <div class="state-box">
+          <div class="big">⚠</div>
+          <p>${isNetwork ? 'Server unreachable.<br/>Is it running on port 2000?' : e.message}</p>
+        </div>`;
+      toast('err', isNetwork ? 'Server unreachable' : e.message);
+    }
+    btn.classList.remove('spinning');
+  }
+
+  function render(files) {
+    if (!files.length) {
+      document.getElementById('files-body').innerHTML = `
+        <div class="state-box"><div class="big">◫</div><p>Bucket is empty.</p></div>`;
+      return;
+    }
+    document.getElementById('files-body').innerHTML = files.map(f => `
+      <div class="file-row">
+        <div class="f-name">
+          <span>${icon(f.Key)}</span>
+          <span class="f-name-text">${f.Key}</span>
+          <span class="f-ext">${ext(f.Key)}</span>
+        </div>
+        <div class="f-size">${fmtSize(f.Size)}</div>
+        <div class="f-date">${fmtDate(f.LastModified)}</div>
+        <div class="f-actions">
+          <button class="act-btn" title="Download" onclick="dl('${f.Key}')">↓</button>
+          <button class="act-btn del" title="Delete" onclick="del('${f.Key}')">✕</button>
+        </div>
+      </div>`).join('');
+  }
+
+  function filter() {
+    const q = document.getElementById('search').value.toLowerCase();
+    render(allFiles.filter(f => f.Key.toLowerCase().includes(q)));
+  }
+
+  // ── Download  GET /file/:name ───────────────────────────────────────
+  function dl(key) {
+    const a = document.createElement('a');
+    a.href     = `${API}/file/${encodeURIComponent(key)}`;
+    a.download = key;
+    a.click();
+    toast('ok', `Downloading ${key}`);
+  }
+
+  // ── Delete  DELETE /file/:name ──────────────────────────────────────
+  async function del(key) {
+    if (!confirm(`Delete "${key}" from ${BUCKET}?`)) return;
+    try {
+      const res = await fetch(`${API}/file/${encodeURIComponent(key)}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const msg = await res.text();
+        throw new Error(msg || 'Deletion Unsuccessful');
+      }
+      allFiles = allFiles.filter(f => f.Key !== key);
+      render(allFiles);
+      toast('ok', `Deleted ${key}`);
+    } catch (e) {
+      toast('err', e.message || `Failed to delete ${key}`);
+    }
+  }
+
+  // ── Toast ───────────────────────────────────────────────────────────
+  function toast(type, msg) {
+    const c = document.getElementById('toasts');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.innerHTML = `<span>${type === 'ok' ? '✓' : '✗'}</span>${msg}`;
+    c.appendChild(t);
+    setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s';
+      setTimeout(() => t.remove(), 300); }, 3200);
+  }
+
+  // ── Helpers ─────────────────────────────────────────────────────────
+  function fmtSize(b) {
+    if (!b && b !== 0) return '—';
+    if (b < 1024)       return b + ' B';
+    if (b < 1024**2)    return (b/1024).toFixed(1) + ' KB';
+    if (b < 1024**3)    return (b/1024**2).toFixed(1) + ' MB';
+    return (b/1024**3).toFixed(2) + ' GB';
+  }
+  function fmtDate(d) {
+    if (!d) return '—';
+    return new Date(d).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'});
+  }
+  function ext(name='') {
+    const p = name.split('.'); return p.length > 1 ? p.pop().toLowerCase() : 'bin';
+  }
+  function icon(name='') {
+    const e = ext(name);
+    const m = {jpg:'🖼',jpeg:'🖼',png:'🖼',gif:'🖼',webp:'🖼',svg:'🖼',
+               mp4:'🎬',mov:'🎬',avi:'🎬',mkv:'🎬',mp3:'🎵',wav:'🎵',
+               pdf:'📄',doc:'📝',docx:'📝',txt:'📝',md:'📝',
+               zip:'🗜',tar:'🗜',gz:'🗜',
+               js:'⚙',ts:'⚙',py:'⚙',json:'⚙',html:'⚙',css:'⚙',sh:'⚙'};
+    return m[e] || '📦';
+  }
+</script>
+</body>
+</html>

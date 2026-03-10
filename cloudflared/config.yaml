@@ -1,0 +1,8 @@
+tunnel: 1e26500d-5cbd-4e8a-b83e-263abb3c1bac
+credentials-file: /etc/cloudflared/1e26500d-5cbd-4e8a-b83e-263abb3c1bac.json
+
+ingress:
+  - hostname: s3.notoriousdev.in 
+    service: http://proxy:80
+
+  - service: http_status:404

@@ -1,0 +1,5 @@
+node_modules
+uploads
+cloudflared/*.json
+cloudflared/*.pem
+

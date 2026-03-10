@@ -1,0 +1,41 @@
+services:
+  s3:
+    container_name: Personal-S3-Storage
+    build: .
+    restart: unless-stopped
+    networks:
+      - proxy
+    volumes:
+      - seaweed_data:/app/uploads
+    env_file: 
+      - .env
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:2000/health"]
+      interval: 30s
+      retries: 3
+
+
+  proxy:
+    container_name: proxy 
+    image: nginx:latest
+    networks:
+      - proxy
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest 
+    container_name: cloudflared 
+    command: tunnel run
+    restart: unless-stopped
+    networks: 
+      - proxy
+    volumes:
+      - ./cloudflared:/etc/cloudflared
+
+ 
+networks:
+  proxy:
+    external: true
+volumes:
+  seaweed_data:
